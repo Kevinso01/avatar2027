@@ -153,6 +153,12 @@ details.settings summary::-webkit-details-marker{display:none}
     <a href="#kevin"><span class="circle" aria-hidden="true">K</span><span class="pname">Kevin</span></a>
     <a href="#massiel"><span class="circle" aria-hidden="true">M</span><span class="pname">Massiel</span></a>
   </nav>
+  <details class="stack" style="margin-top:28px">
+    <summary class="mute" style="cursor:pointer">Importar datos de la app de Claude</summary>
+    <p class="mute" style="font-size:13px">Pega aquí el texto exportado. Las fotos no se importan: vuelve a subirlas después.</p>
+    <textarea id="importIn" style="min-height:120px;font-size:12px" aria-label="Datos a importar"></textarea>
+    <button class="ghost-gold" type="button" id="importBtn">Importar</button>
+  </details>
 </main>
 
 <!-- Pantalla 2: campos de una persona -->
@@ -689,6 +695,35 @@ function modAmor(u) {
   </div>`;
 }
 
+// Importar: quita las referencias a fotos (no existen aquí) y guarda el resto.
+function stripPhotos(x) {
+  if (Array.isArray(x)) return x.map(stripPhotos);
+  if (x && typeof x === "object") {
+    const o = {};
+    for (const k in x) {
+      if (k === "covers" || k === "coverOrig") o[k] = {};
+      else if (k === "foto") o[k] = null;
+      else if (k === "fotos" && Array.isArray(x[k])) o[k] = [];
+      else if (k === "fotos") o[k] = {};
+      else if (k === "inspo") o[k] = { casa: [], coche: [] };
+      else o[k] = stripPhotos(x[k]);
+    }
+    return o;
+  }
+  return x;
+}
+document.addEventListener("click", e => {
+  if (!e.target || e.target.id !== "importBtn") return;
+  const txt = document.getElementById("importIn").value.trim();
+  if (!txt) { status("Pega primero el texto exportado."); return; }
+  let data;
+  try { data = JSON.parse(txt); } catch (err) { status("El texto no es válido. Vuelve a copiarlo entero."); return; }
+  if (!data || !data.users) { status("Ese texto no parece de la app."); return; }
+  S = merge(stripPhotos(data));
+  save();
+  redraw();
+  status("Datos importados. Fotos pendientes de volver a subir.");
+});
 // Recomendaciones de outfits: texto propio y enlace a ejemplos de búsqueda (no se descarga ninguna imagen).
 const RECS = [
   { n: "Old money de invierno", t: "Abrigo camel de lana, jersey de cuello alto crema, pantalón de pinza gris carbón y mocasines de ante marrón.", q: "old money winter outfit men camel coat" },
